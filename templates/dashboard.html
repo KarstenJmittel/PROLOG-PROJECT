@@ -1,98 +1,140 @@
 {% extends 'base.html' %}
+
+{% block title %}Operator Console - GridRescue{% endblock %}
+
 {% block content %}
 <div class="row mb-4 align-items-center">
-    <div class="col-md-6">
+    <div class="col-12">
         <div class="d-flex align-items-center gap-2">
             <h2 class="mb-0">Active Grid Incidents</h2>
             <span class="badge bg-secondary">Operator Console</span>
         </div>
         <p class="text-muted small mb-0">Live grid monitoring, SCADA event correlation & Prolog root-cause inference</p>
     </div>
-    <div class="col-md-6 text-end">
-        <form action="/incident/new" method="POST" class="d-flex">
-            <select name="location" class="form-select me-2" required>
-                <option value="" disabled selected>Select Grid Zone...</option>
-                <option value="residential_zone_1">residential_zone_1 (Substation Central / Trans A1)</option>
-                <option value="commercial_district">commercial_district (Substation Central / Trans A2)</option>
-                <option value="industrial_park">industrial_park (Substation Central / Trans B1 - HIGH)</option>
-                <option value="hospital_hub">hospital_hub (Substation North / Trans C1 - CRITICAL)</option>
-            </select>
-            <button type="submit" class="btn btn-primary text-nowrap fw-bold">+ Manual Incident</button>
-        </form>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card p-3 border shadow-sm bg-white mb-0">
+            <div class="text-muted small fw-bold">TOTAL INCIDENTS</div>
+            <div class="fs-4 fw-bold text-dark mt-1">{{ stats.total }}</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card p-3 border shadow-sm bg-white mb-0">
+            <div class="text-muted small fw-bold">ACTIVE / OPEN</div>
+            <div class="fs-4 fw-bold text-warning mt-1">{{ stats.active }}</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card p-3 border shadow-sm bg-white mb-0">
+            <div class="text-muted small fw-bold">PROLOG DIAGNOSED</div>
+            <div class="fs-4 fw-bold text-primary mt-1">{{ stats.diagnosed }}</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card p-3 border shadow-sm bg-white mb-0">
+            <div class="text-muted small fw-bold">RESOLVED</div>
+            <div class="fs-4 fw-bold text-success mt-1">{{ stats.resolved }}</div>
+        </div>
     </div>
 </div>
 
-<div class="alert alert-info py-3 mb-4 shadow-sm d-flex justify-content-between align-items-center" role="alert">
-    <div>
-        <strong>ℹ️ Public Incident Intake Active:</strong> Citizens, commercial plants, and field inspectors can submit observations via the 
-        <a href="/report" class="fw-bold">Public Report Portal</a> without accessing diagnostic tools.
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div class="d-flex gap-2">
+        <a href="/" class="btn btn-sm {% if current_filter == 'all' %}btn-primary fw-bold{% else %}btn-outline-secondary{% endif %}">
+            All Incidents ({{ stats.total }})
+        </a>
+        <a href="/?status=active" class="btn btn-sm {% if current_filter == 'active' %}btn-primary fw-bold{% else %}btn-outline-secondary{% endif %}">
+            Active / Open ({{ stats.active }})
+        </a>
+        <a href="/?status=resolved" class="btn btn-sm {% if current_filter == 'resolved' %}btn-primary fw-bold{% else %}btn-outline-secondary{% endif %}">
+            Resolved ({{ stats.resolved }})
+        </a>
     </div>
-    <a href="/report" class="btn btn-sm btn-outline-primary ms-3 text-nowrap">Open Public Form &rarr;</a>
+    <div class="text-muted small">Showing {{ incidents|length }} incidents</div>
 </div>
 
 <div class="card shadow-sm mb-5">
-    <div class="card-header bg-dark text-white fw-bold">
-        Grid Incident Log
+    <div class="card-header bg-dark text-white fw-bold d-flex justify-content-between align-items-center">
+        <span>⚡ Grid Incident Queue</span>
+        <span class="badge bg-secondary">Filter: {{ current_filter | upper }}</span>
     </div>
     <div class="card-body p-0">
-        <table class="table table-striped table-hover mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>ID</th>
-                    <th>Grid Location</th>
-                    <th>Severity</th>
-                    <th>Status</th>
-                    <th>Prolog Diagnosis</th>
-                    <th>Root Component</th>
-                    <th>Action</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for inc in incidents %}
-                <tr>
-                    <td class="fw-bold">#{{ inc.id }}</td>
-                    <td><code>{{ inc.location }}</code></td>
-                    <td>
-                        {% if inc.severity == 'CRITICAL' %}
-                        <span class="badge bg-danger">CRITICAL</span>
-                        {% elif inc.severity == 'HIGH' %}
-                        <span class="badge bg-warning text-dark">HIGH</span>
-                        {% else %}
-                        <span class="badge bg-secondary">{{ inc.severity or 'STANDARD' }}</span>
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if inc.status == 'REPORTED' %}
-                        <span class="badge bg-warning text-dark">⚠️ Reported</span>
-                        {% elif inc.status == 'DIAGNOSED' %}
-                        <span class="badge bg-success">✅ Diagnosed</span>
-                        {% else %}
-                        <span class="badge bg-secondary">{{ inc.status }}</span>
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if inc.diagnosed_fault and inc.diagnosed_fault != 'PENDING' %}
-                        <span class="badge bg-danger">{{ inc.diagnosed_fault }}</span>
-                        {% else %}
-                        <span class="text-muted">Pending Analysis</span>
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if inc.suspect_component and inc.suspect_component != 'PENDING' and inc.suspect_component != 'unknown' %}
-                        <code>{{ inc.suspect_component }}</code>
-                        {% else %}
-                        <span class="text-muted">-</span>
-                        {% endif %}
-                    </td>
-                    <td><a href="/incident/{{ inc.id }}" class="btn btn-sm btn-outline-primary">View / Analyze &rarr;</a></td>
-                </tr>
-                {% else %}
-                <tr>
-                    <td colspan="7" class="text-center text-muted py-4">No incidents reported yet. Select a grid zone above to create one.</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+        <div class="table-responsive">
+            <table class="table table-striped table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 50px;">ID</th>
+                        <th style="width: 150px;">Grid Location</th>
+                        <th style="width: 195px;">Actions</th>
+                        <th style="width: 125px;">Status</th>
+                        <th style="width: 95px;">Severity</th>
+                        <th>Prolog Diagnosis</th>
+                        <th style="width: 140px;">Suspect Asset</th>
+                        <th style="width: 75px; text-align: center;">Reports</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for inc in incidents %}
+                    <tr>
+                        <td class="fw-bold">#{{ inc.id }}</td>
+                        <td><code>{{ inc.location }}</code></td>
+                        <td>
+                            <div class="d-flex align-items-center gap-1">
+                                <a href="/incident/{{ inc.id }}/analyze" class="btn btn-action btn-warning text-dark text-nowrap fw-bold" title="Run Prolog Root-Cause Inference">⚙️ Analyze</a>
+                                <a href="/incident/{{ inc.id }}" class="btn btn-action btn-outline-primary text-nowrap" title="View Incident Details">View</a>
+                                <form action="/incident/{{ inc.id }}/delete" method="POST" class="m-0" onsubmit="return confirm('Delete Incident #{{ inc.id }} and all its reports?');">
+                                    <button type="submit" class="btn btn-action btn-outline-danger" title="Delete Incident">🗑️</button>
+                                </form>
+                            </div>
+                        </td>
+                        <td>
+                            {% if inc.status == 'REPORTED' %}
+                            <span class="badge bg-warning text-dark badge-reported" style="background-color: #fef3c7 !important; color: #92400e !important; border: 1px solid #f59e0b !important;">⚠️ Reported</span>
+                            {% elif inc.status == 'DIAGNOSED' %}
+                            <span class="badge bg-primary text-white badge-diagnosed" style="background-color: #2563eb !important; color: #ffffff !important; border: 1px solid #1d4ed8 !important;">⚙️ Diagnosed</span>
+                            {% elif inc.status == 'RESOLVED' %}
+                            <span class="badge bg-success text-white badge-resolved" style="background-color: #059669 !important; color: #ffffff !important; border: 1px solid #047857 !important;">✓ Resolved</span>
+                            {% else %}
+                            <span class="badge bg-secondary">{{ inc.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if inc.severity == 'CRITICAL' %}
+                            <span class="badge bg-danger">CRITICAL</span>
+                            {% elif inc.severity == 'HIGH' %}
+                            <span class="badge bg-warning text-dark">HIGH</span>
+                            {% else %}
+                            <span class="badge bg-secondary">{{ inc.severity or 'STANDARD' }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="col-diagnosis">
+                            {% if inc.diagnosed_fault and inc.diagnosed_fault != 'PENDING' %}
+                            <span class="badge bg-danger text-wrap" style="white-space: normal; line-height: 1.25; display: inline-block;">{{ inc.diagnosed_fault }}</span>
+                            {% else %}
+                            <span class="text-muted small">Pending Analysis</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if inc.suspect_component and inc.suspect_component != 'PENDING' and inc.suspect_component != 'unknown' %}
+                            <code>{{ inc.suspect_component }}</code>
+                            {% else %}
+                            <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td style="text-align: center;">
+                            <span class="badge bg-secondary">{{ inc.reports_count or 0 }}</span>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-4">No incidents found for this filter.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 {% endblock %}
